@@ -7,6 +7,8 @@ from fastapi import FastAPI
 from app.components.approvals.router import router as approvals_router
 from app.components.audit.router import router as audit_router
 from app.components.branches.router import router as branches_router
+from app.components.documents.router import router as documents_router
+from app.components.invoices.router import router as invoices_router
 from app.components.users.router import router as users_router
 from app.components.vendors.router import router as vendors_router
 from app.core.config import get_settings
@@ -34,6 +36,8 @@ def create_app() -> FastAPI:
     app.include_router(vendors_router, prefix="/api/v1")
     app.include_router(approvals_router, prefix="/api/v1")
     app.include_router(audit_router, prefix="/api/v1")
+    app.include_router(documents_router, prefix="/api/v1")
+    app.include_router(invoices_router, prefix="/api/v1")
 
     return app
 
