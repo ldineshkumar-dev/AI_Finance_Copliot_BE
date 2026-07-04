@@ -29,4 +29,4 @@ async def health_worker() -> dict:
         result = await job.result(timeout=5)
         return {"status": "ok", "worker_result": result}
     finally:
-        await redis.close()
+        await redis.aclose()

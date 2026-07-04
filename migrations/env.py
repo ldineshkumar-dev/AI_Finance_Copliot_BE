@@ -8,14 +8,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import context
 
-# Import every component's models module so their tables register on Base.metadata before
-# autogenerate runs -- SQLAlchemy only knows about a table once its model class has been
-# imported somewhere. Add a new line here whenever a new component gets a models.py.
-from app.components.approvals import models as _approvals_models  # noqa: F401
-from app.components.audit import models as _audit_models  # noqa: F401
-from app.components.branches import models as _branches_models  # noqa: F401
-from app.components.users import models as _users_models  # noqa: F401
-from app.components.vendors import models as _vendors_models  # noqa: F401
+# Registers every component's models module on Base.metadata before autogenerate runs -- see
+# app/core/model_registry.py's docstring for why this is centralized rather than listed here.
+from app.core import model_registry  # noqa: F401
 from app.core.config import get_settings
 from app.core.database import Base, _to_asyncpg_url
 
