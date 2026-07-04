@@ -16,6 +16,9 @@ htmlcov/
 .coverage
 coverage.xml
 
+# Local document storage (uploaded invoices/receipts) -- see app/core/storage.py
+/storage/
+
 .vscode/
 .idea/
 *.swp

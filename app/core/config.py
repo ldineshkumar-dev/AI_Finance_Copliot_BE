@@ -19,9 +19,14 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 480
 
     # Field-level OCR confidence threshold that gates human verification (INV-09 / Section 9.1
-    # of the PRD). Not enforced by anything in this increment; stored here so later pipeline
-    # code and the admin console share one source of truth.
+    # of the PRD). Enforced by components/invoices/service.py's confidence gate.
     confidence_threshold: float = 0.85
+
+    # Local filesystem root for uploaded documents (invoices, later receipts/statements).
+    # Supabase Storage is not used (DB-only decision) -- this is a stand-in behind a small
+    # provider abstraction (app/core/storage.py) so swapping to real object storage later is a
+    # config/adapter change, not a rewrite.
+    storage_root: str = "./storage"
 
     # "mock" until live GSTIN / penny-drop / e-invoice IRN provider keys are wired (Milestone 1).
     provider_mode: str = "mock"
