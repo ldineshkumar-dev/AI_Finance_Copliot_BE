@@ -1,9 +1,11 @@
 # PharmaFin AI Copilot — Backend
 
 FastAPI backend for the PharmaFin AI Copilot finance operations platform. See `CLAUDE.md` for
-architecture, data model, and API surface. This README covers local setup for the current
-foundation increment (auth, users, branches, vendors, approvals, audit — see `CLAUDE.md` for
-what's deferred to later milestones).
+architecture, data model, and API surface. This README covers local setup for what's built so
+far: auth/users/branches/vendors/approvals/audit, plus an OCR-extraction-only slice of the
+invoice pipeline (upload → real PaddleOCR → deterministic field extraction → confidence-gated
+status — no LLM extraction, statutory validation, or approval chain yet; see `CLAUDE.md` for
+what's deferred).
 
 ## Prerequisites
 
@@ -12,6 +14,8 @@ what's deferred to later milestones).
   instance — Supabase Auth and Storage are **not** used, only the Postgres connection string)
 - Redis (local via Docker, or any reachable instance)
 - Docker + Docker Compose (optional, for running everything in containers)
+- ~1GB free disk + network access on first invoice upload (PaddleOCR downloads its model
+  weights to `~/.paddlex/official_models` the first time OCR actually runs)
 
 ## Setup
 
@@ -23,7 +27,8 @@ pip install -r requirements-dev.txt   # includes requirements.txt
 
 cp .env.example .env
 # edit .env: set DATABASE_URL (and TEST_DATABASE_URL) to your Supabase Postgres connection
-# string, and set JWT_SECRET to a real random value.
+# string, and set JWT_SECRET to a real random value. STORAGE_ROOT (default ./storage) is where
+# uploaded invoice files are kept -- local filesystem, not Supabase Storage.
 
 alembic upgrade head              # applies all migrations (branches/roles reference data is
                                    # seeded by the migration itself)
@@ -71,6 +76,16 @@ The API is served at `http://localhost:8000`, with interactive docs at `/docs`.
 `scripts/seed.py` creates one user per role (email `<role>@pharmafin.dev`, password printed by
 the script on first run) so every role can be exercised via `POST /api/v1/auth/login`.
 
+## Invoice upload + OCR
+
+`POST /api/v1/invoices/upload` (branch-scoped roles: AP_EXEC, PROC, BR_ACCT) stores the file,
+creates an `invoices` row with status `captured`, and enqueues an ARQ job. The worker runs real
+PaddleOCR against the stored file, extracts header fields (invoice number, date, grand total,
+GSTIN) and best-effort line items via regex/keyword heuristics (no LLM call), and sets status to
+`verified` (invoice_no + grand_total both extracted above `CONFIDENCE_THRESHOLD`) or `review`.
+Poll `GET /api/v1/invoices/{id}` for the result. The worker process must be running for uploads
+to ever leave `captured` status.
+
 ## Tests
 
 ```bash
@@ -96,6 +111,8 @@ export TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:55432/pharmaf
 
 See `CLAUDE.md` for the full architecture write-up. In short: `app/core/` holds cross-cutting
 infrastructure (config, DB engine + shared base model, security, RBAC/scope dependencies, error
-handling, logging); `app/components/<feature>/` holds each domain feature as a self-contained
-package of `models.py` + `schema.py` + `service.py` + `router.py`; `app/workers/` holds the ARQ
-background-job worker.
+handling, logging, the local file storage provider, the PaddleOCR wrapper, and the model
+registry every entrypoint outside `app.main` must import); `app/components/<feature>/` holds
+each domain feature (`users`, `branches`, `vendors`, `approvals`, `audit`, `documents`,
+`invoices`) as a self-contained package of `models.py` + `schema.py` + `service.py` +
+`router.py`; `app/workers/` holds the ARQ background-job worker.
